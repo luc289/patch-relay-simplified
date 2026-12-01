@@ -1,0 +1,121 @@
+name: Deploy
+
+# Pipeline de livraison déclenché par la fusion d'une PR (push sur main).
+# Build → dev → préprod → changement ServiceNow DevOps → prod.
+#
+# Le job « ServiceNow Change » utilise l'action du Marketplace
+# ServiceNow/servicenow-devops-change : il crée le changement dans ServiceNow
+# et attend qu'il soit approuvé avant de laisser passer le job prod.
+# Le modèle de changement (DevOps Simplified) se choisit côté ServiceNow,
+# sur l'étape de pipeline correspondant à ce job (DevOps > Pipelines > Steps).
+#
+# Configuration (Settings > Secrets and variables > Actions) :
+#   Secret   SN_DEVOPS_INTEGRATION_TOKEN  jeton d'intégration de l'outil GitHub dans ServiceNow
+#   Variable SN_INSTANCE_URL              https://dev470766.service-now.com
+#   Variable SN_ORCHESTRATION_TOOL_ID     sys_id de l'outil GitHub (sn_devops_tool)
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "README.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm test
+
+  deploy-dev:
+    name: Deploy dev
+    needs: build
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Déploiement simulé + sonde /health
+        run: |
+          PORT=3000 node src/server.js & sleep 2
+          curl --fail --silent http://127.0.0.1:3000/health
+
+  deploy-preprod:
+    name: Deploy preprod
+    needs: deploy-dev
+    runs-on: ubuntu-latest
+    environment: preprod
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Déploiement simulé + sonde /health
+        run: |
+          PORT=3000 node src/server.js & sleep 2
+          curl --fail --silent http://127.0.0.1:3000/health
+
+  # Porte de changement avant la production.
+  # job-name doit être identique au nom affiché du job (« ServiceNow Change »).
+  servicenow-change:
+    name: ServiceNow Change
+    needs: deploy-preprod
+    runs-on: ubuntu-latest
+    steps:
+      - name: Créer le changement DevOps et attendre l'approbation
+        id: change
+        uses: ServiceNow/servicenow-devops-change@v7.1.0
+        with:
+          devops-integration-token: ${{ secrets.SN_DEVOPS_INTEGRATION_TOKEN }}
+          instance-url: ${{ vars.SN_INSTANCE_URL }}
+          tool-id: ${{ vars.SN_ORCHESTRATION_TOOL_ID }}
+          context-github: ${{ toJSON(github) }}
+          job-name: "ServiceNow Change"
+          change-request: >-
+            {"setCloseCode":"true","autoCloseChange":true,"attributes":{
+            "short_description":"patch-relay-simplified : mise en production ${{ github.sha }}",
+            "description":"Changement créé par le pipeline GitHub Actions (run ${{ github.run_id }}) après déploiement en dev et préprod.",
+            "implementation_plan":"Déploiement automatisé par le job Deploy prod du workflow Deploy.",
+            "backout_plan":"Revert du commit de release sur main puis relance du workflow Deploy.",
+            "test_plan":"Tests unitaires (job Build) et sondes /health en dev et préprod."}}
+          interval: "100"
+          timeout: "3600"
+          changeCreationTimeOut: "3600"
+          abortOnChangeCreationFailure: true
+          abortOnChangeStepTimeout: true
+
+      - name: Changement créé
+        env:
+          CHG_NUMBER: ${{ steps.change.outputs.change-request-number }}
+          CHG_SYS_ID: ${{ steps.change.outputs.change-request-sys-id }}
+        run: |
+          echo "Changement ServiceNow : ${CHG_NUMBER:-?} (${CHG_SYS_ID:-?})"
+          echo "### Changement ServiceNow : ${CHG_NUMBER:-?}" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-prod:
+    name: Deploy prod
+    needs: servicenow-change
+    runs-on: ubuntu-latest
+    environment: prod
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Déploiement simulé + sonde /health
+        run: |
+          PORT=3000 node src/server.js & sleep 2
+          curl --fail --silent http://127.0.0.1:3000/health
