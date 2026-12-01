@@ -42,7 +42,8 @@ jobs:
       - run: npm test
 
       # Publication de l'image dans JFrog Artifactory (dépôt local sample-docker-local)
-      # avec build info (dépôt sample-build-info, projet JFrog « sample ») :
+      # avec build info (dépôt par défaut artifactory-build-info, seul lu par
+      # l'intégration JFrog de ServiceNow DevOps) :
       # ServiceNow DevOps (outil JFROG) relie ce build
       # à l'exécution du pipeline par l'URL du run GitHub.
       - uses: jfrog/setup-jfrog-cli@v4
@@ -54,8 +55,6 @@ jobs:
         env:
           # Dépôt local (sample-docker est virtuel : jf n'y retrouve pas les couches)
           IMAGE: trialz7tg58.jfrog.io/sample-docker-local/patch-relay-simplified:${{ github.run_number }}
-          # Projet JFrog « sample » : le build info est stocké dans le dépôt sample-build-info
-          JFROG_CLI_BUILD_PROJECT: sample
         run: |
           # Manifeste simple (sans attestation de provenance) : requis pour
           # que jf docker push collecte les couches dans le build info.
