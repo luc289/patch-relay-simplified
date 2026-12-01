@@ -40,3 +40,4 @@ Le job **ServiceNow Change** crée le changement DevOps et attend son approbatio
 - Les déploiements sont simulés (démarrage du service + sonde `/health` sur le runner).
 - Une PR ouverte avec `GITHUB_TOKEN` ne déclenche pas `ci.yml` : `release-pr.yml` lance les tests lui-même avant d'ouvrir la PR.
 Demo 2026-12-01 05:42
+Demo 2026-12-01 05:42
