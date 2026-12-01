@@ -61,6 +61,12 @@ jobs:
           # que jf docker push collecte les couches dans le build info.
           docker build --provenance=false --sbom=false -t "$IMAGE" .
           jf docker push "$IMAGE"
+          # Rattachement explicite de l'image au build info par son digest
+          # (le store containerd du runner empêche jf docker push de retrouver les couches).
+          DIGEST_REF=$(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE")
+          echo "${IMAGE}@${DIGEST_REF#*@}" > image-file-details
+          cat image-file-details
+          jf rt build-docker-create sample-docker-local --image-file image-file-details
           jf rt build-add-git
           jf rt build-publish
 
