@@ -10,7 +10,8 @@ name: Deploy
 # sur l'étape de pipeline correspondant à ce job (DevOps > Pipelines > Steps).
 #
 # Configuration (Settings > Secrets and variables > Actions) :
-#   Secret   SNOW                         jeton d'intégration de l'outil GitHub dans ServiceNow
+#   Variable SN_DEVOPS_USER               utilisateur d'intégration ServiceNow (rôle sn_devops.integration)
+#   Secret   SN_DEVOPS_PASSWORD           mot de passe de cet utilisateur
 #   Variable SN_INSTANCE_URL              https://dev470766.service-now.com
 #   Variable SN_ORCHESTRATION_TOOL_ID     sys_id de l'outil GitHub (sn_devops_tool)
 on:
@@ -79,7 +80,8 @@ jobs:
         id: change
         uses: ServiceNow/servicenow-devops-change@v7.1.0
         with:
-          devops-integration-token: ${{ secrets.SNOW }}
+          devops-integration-user-name: ${{ vars.SN_DEVOPS_USER }}
+          devops-integration-user-password: ${{ secrets.SN_DEVOPS_PASSWORD }}
           instance-url: ${{ vars.SN_INSTANCE_URL }}
           tool-id: ${{ vars.SN_ORCHESTRATION_TOOL_ID }}
           context-github: ${{ toJSON(github) }}
