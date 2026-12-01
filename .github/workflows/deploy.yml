@@ -56,7 +56,9 @@ jobs:
           # Projet JFrog « sample » : le build info est stocké dans le dépôt sample-build-info
           JFROG_CLI_BUILD_PROJECT: sample
         run: |
-          docker build -t "$IMAGE" .
+          # Manifeste simple (sans attestation de provenance) : requis pour
+          # que jf docker push collecte les couches dans le build info.
+          docker build --provenance=false --sbom=false -t "$IMAGE" .
           jf docker push "$IMAGE"
           jf rt build-add-git
           jf rt build-publish
