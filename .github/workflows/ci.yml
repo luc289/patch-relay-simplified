@@ -1,0 +1,25 @@
+name: CI
+
+# Tests sur chaque PR vers main.
+# Les PR ouvertes par release-pr.yml utilisent GITHUB_TOKEN : GitHub ne
+# déclenche pas d'autres workflows pour elles. release-pr.yml lance donc
+# lui-même les tests avant d'ouvrir la PR, et ce workflow peut aussi être
+# relancé à la main (workflow_dispatch) sur la branche de release.
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm test
