@@ -23,7 +23,8 @@ Le job **ServiceNow Change** crée le changement DevOps et attend son approbatio
 
 | Type | Nom | Valeur |
 |---|---|---|
-| Secret | `SNOW` | jeton d'intégration de l'outil GitHub dans ServiceNow DevOps |
+| Variable | `SN_DEVOPS_USER` | utilisateur d'intégration ServiceNow (rôle `sn_devops.integration`), ex. `github.devops` |
+| Secret | `SN_DEVOPS_PASSWORD` | mot de passe de cet utilisateur (authentification basique) |
 | Variable | `SN_INSTANCE_URL` | `https://<instance>.service-now.com` |
 | Variable | `SN_ORCHESTRATION_TOOL_ID` | sys_id de l'outil GitHub (`sn_devops_tool`) |
 
