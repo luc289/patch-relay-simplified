@@ -14,6 +14,8 @@ name: Deploy
 #   Secret   SN_DEVOPS_PASSWORD           mot de passe de cet utilisateur
 #   Variable SN_INSTANCE_URL              https://dev470766.service-now.com
 #   Variable SN_ORCHESTRATION_TOOL_ID     sys_id de l'outil GitHub (sn_devops_tool)
+#   Variable JF_URL                       https://trialz7tg58.jfrog.io
+#   Secret   JF_ACCESS_TOKEN              jeton d'accès JFrog (droit d'écriture sur sample-docker)
 on:
   push:
     branches: [main]
@@ -38,6 +40,23 @@ jobs:
         with:
           node-version: 20
       - run: npm test
+
+      # Publication de l'image dans JFrog Artifactory (dépôt sample-docker)
+      # avec build info : ServiceNow DevOps (outil JFROG) relie ce build
+      # à l'exécution du pipeline par l'URL du run GitHub.
+      - uses: jfrog/setup-jfrog-cli@v4
+        env:
+          JF_URL: ${{ vars.JF_URL }}
+          JF_ACCESS_TOKEN: ${{ secrets.JF_ACCESS_TOKEN }}
+
+      - name: Build et publication de l'image (JFrog)
+        env:
+          IMAGE: trialz7tg58.jfrog.io/sample-docker/patch-relay-simplified:${{ github.run_number }}
+        run: |
+          docker build -t "$IMAGE" .
+          jf docker push "$IMAGE"
+          jf rt build-add-git
+          jf rt build-publish
 
   deploy-dev:
     name: Deploy dev
