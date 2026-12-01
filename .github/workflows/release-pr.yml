@@ -1,0 +1,98 @@
+name: Release PR
+
+# Génère une pull request de release : incrémente la version (patch par
+# défaut), met à jour le CHANGELOG et ouvre la PR vers main.
+# La fusion de cette PR déclenche deploy.yml.
+#
+# Prérequis : Settings > Actions > General > Workflow permissions >
+# cocher « Allow GitHub Actions to create and approve pull requests ».
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Type d'incrément de version
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+  schedule:
+    - cron: "0 6 * * 1" # chaque lundi à 06:00 UTC
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: release-pr
+  cancel-in-progress: false
+
+jobs:
+  open-release-pr:
+    name: Ouvrir la PR de release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Tests (avant d'ouvrir la PR)
+        run: npm test
+
+      - name: Ne pas empiler les PR de release
+        id: guard
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          open=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --search "head:release/" --json number --jq 'length')
+          echo "open=$open" >> "$GITHUB_OUTPUT"
+          if [ "$open" != "0" ]; then
+            echo "Une PR de release est déjà ouverte : rien à faire."
+          fi
+
+      - name: Incrémenter la version
+        if: steps.guard.outputs.open == '0'
+        id: bump
+        env:
+          # Valeur passée par variable d'environnement (jamais interpolée dans le script).
+          BUMP: ${{ inputs.bump || 'patch' }}
+        run: |
+          case "$BUMP" in patch|minor|major) ;; *) echo "bump invalide : $BUMP"; exit 1 ;; esac
+          npm version "$BUMP" --no-git-tag-version
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          {
+            echo "## v$version — $(date -u +%Y-%m-%d)"
+            echo
+            echo "- Release $BUMP générée par le pipeline (run $GITHUB_RUN_ID)."
+            echo
+            [ -f CHANGELOG.md ] && cat CHANGELOG.md
+          } > CHANGELOG.new && mv CHANGELOG.new CHANGELOG.md
+
+      - name: Tests sur la version incrémentée
+        if: steps.guard.outputs.open == '0'
+        run: npm test
+
+      - name: Créer la branche et la PR
+        if: steps.guard.outputs.open == '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.bump.outputs.version }}
+          BUMP: ${{ inputs.bump || 'patch' }}
+        run: |
+          branch="release/v$VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add package.json CHANGELOG.md
+          git commit -m "chore(release): v$VERSION"
+          git push --set-upstream origin "$branch"
+          gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
+            --title "Release v$VERSION" \
+            --label release \
+            --body "Release $BUMP générée par le pipeline [Release PR]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID).
+
+          La fusion de cette PR lance le pipeline Deploy : dev → préprod → changement ServiceNow DevOps (modèle DevOps Simplified) → prod." \
+            || gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
+            --title "Release v$VERSION" \
+            --body "Release $BUMP générée par le pipeline. La fusion lance Deploy (changement ServiceNow avant la prod)."
