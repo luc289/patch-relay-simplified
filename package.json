@@ -1,0 +1,15 @@
+{
+  "name": "patch-relay-simplified",
+  "version": "1.0.0",
+  "description": "Démo : PR de release générée par pipeline, puis changement ServiceNow DevOps (modèle DevOps Simplified) avant la production",
+  "main": "src/server.js",
+  "private": true,
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}
