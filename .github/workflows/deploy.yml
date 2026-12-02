@@ -124,8 +124,8 @@ jobs:
             "backout_plan":"Revert du commit de release sur main puis relance du workflow Deploy.",
             "test_plan":"Tests unitaires (job Build) et sondes /health en dev et préprod."}}
           interval: "100"
-          timeout: "3600"
-          changeCreationTimeOut: "3600"
+          timeout: "21600"
+          changeCreationtimeout: "21600"
           abortOnChangeCreationFailure: true
           abortOnChangeStepTimeout: true
 
