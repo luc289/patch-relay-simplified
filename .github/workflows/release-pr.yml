@@ -66,7 +66,7 @@ jobs:
             echo
             echo "- Release $BUMP générée par le pipeline (run $GITHUB_RUN_ID)."
             echo
-            [ -f CHANGELOG.md ] && cat CHANGELOG.md
+            if [ -f CHANGELOG.md ]; then cat CHANGELOG.md; fi
           } > CHANGELOG.new && mv CHANGELOG.new CHANGELOG.md
 
       - name: Tests sur la version incrémentée
