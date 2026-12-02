@@ -125,7 +125,7 @@ jobs:
             "test_plan":"Tests unitaires (job Build) et sondes /health en dev et préprod."}}
           interval: "100"
           timeout: "21600"
-          changeCreationtimeout: "21600"
+          changeCreationTimeOut: "21600"
           abortOnChangeCreationFailure: true
           abortOnChangeStepTimeout: true
 
