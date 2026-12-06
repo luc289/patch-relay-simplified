@@ -11,6 +11,11 @@ function handler(req, res) {
     res.end(JSON.stringify({ status: 'ok', version }));
     return;
   }
+  if (req.method === 'GET' && req.url === '/ping') {
+    res.writeHead(200, { 'Content-Type': 'text/plain' });
+    res.end('pong');
+    return;
+  }
   if (req.method === 'GET' && req.url === '/version') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ version }));
