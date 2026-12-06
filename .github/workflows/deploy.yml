@@ -39,7 +39,30 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: npm test
+
+      - name: Tests (rapport JUnit)
+        run: |
+          mkdir -p test-results
+          node --test \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=junit --test-reporter-destination=test-results/junit.xml \
+            test/*.test.js
+
+      # Envoie les résultats de tests à ServiceNow DevOps : ils alimentent
+      # « Tests Passing Percent » dans la politique d'approbation du changement
+      # (auto-approbation si Business App LOW et 100 % de tests au vert).
+      # job-name doit être identique au nom affiché du job (« Build »).
+      - name: ServiceNow DevOps Unit Test Results
+        if: always()
+        uses: ServiceNow/servicenow-devops-test-report@v7.1.0
+        with:
+          devops-integration-user-name: ${{ vars.SN_DEVOPS_USER }}
+          devops-integration-user-password: ${{ secrets.SN_DEVOPS_PASSWORD }}
+          instance-url: ${{ vars.SN_INSTANCE_URL }}
+          tool-id: ${{ vars.SN_ORCHESTRATION_TOOL_ID }}
+          context-github: ${{ toJSON(github) }}
+          job-name: "Build"
+          xml-report-filename: test-results
 
       # Publication de l'image dans JFrog Artifactory (dépôt local sample-docker-local)
       # avec build info (dépôt par défaut artifactory-build-info, seul lu par
